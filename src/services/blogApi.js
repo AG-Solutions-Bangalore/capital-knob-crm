@@ -1,10 +1,29 @@
 import api from './api';
+import { cleanBlogHtml } from '../utils/blogHtmlCleanup';
+
+const DESCRIPTION_KEYS = ['blog_description', 'description', 'content'];
+
+/**
+ * Cleans the description fields in-place when a caller already built FormData.
+ * Every create/update request goes through here, so no write path can store
+ * editor spacer blocks (`<p>&nbsp;</p>` runs) in the database.
+ */
+function cleanDescriptionFormData(formData) {
+  DESCRIPTION_KEYS.forEach((key) => {
+    if (!formData.has(key)) return;
+    const value = formData.get(key);
+    if (typeof value === 'string') {
+      formData.set(key, cleanBlogHtml(value));
+    }
+  });
+  return formData;
+}
 
 /**
  * Helper to build FormData from object
  */
 function buildBlogFormData(data) {
-  if (data instanceof FormData) return data;
+  if (data instanceof FormData) return cleanDescriptionFormData(data);
   const formData = new FormData();
 
   // Core fields
@@ -30,7 +49,7 @@ function buildBlogFormData(data) {
   }
 
   if (data.blog_description !== undefined && data.blog_description !== null) {
-    const desc = String(data.blog_description);
+    const desc = cleanBlogHtml(String(data.blog_description));
     formData.append('blog_description', desc);
     formData.append('description', desc);
     formData.append('content', desc);
